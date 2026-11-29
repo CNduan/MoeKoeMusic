@@ -25,6 +25,7 @@ RUN pnpm run build:docker
 FROM node:lts-alpine
 WORKDIR /app
 
+RUN npm install -g corepack
 RUN corepack enable
 
 COPY ./docker/ .
