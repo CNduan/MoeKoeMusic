@@ -31,6 +31,6 @@ RUN corepack enable
 COPY ./docker/ .
 COPY --from=frontend /app/dist/ ./dist/
 
-RUN pnpm install --frozen-lockfile
+#RUN pnpm install --frozen-lockfile
 
 CMD ["pnpm", "run", "start"]
