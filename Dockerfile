@@ -24,7 +24,7 @@ RUN npm install -g pnpm
 RUN pnpm --version
 
 # 安装项目依赖
-RUN pnpm install --frozen-lockfile
+RUN pnpm install
 COPY . .
 RUN pnpm run build:docker
 
