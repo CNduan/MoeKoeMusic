@@ -1,43 +1,49 @@
-# Stage 1: Build Frontend
-FROM node:lts-alpine AS frontend
+# Stage 1: Build the Vue/Vite frontend
+FROM node:22-alpine AS frontend-build
+
 WORKDIR /app
-COPY package*.json ./
-# Remove electron stuffs and api from package.json
-RUN node -e "const fs = require('fs'); const filePath = './package.json'; \
-             let rawdata = fs.readFileSync(filePath); let packageJson = JSON.parse(rawdata); \
-             if (packageJson.devDependencies) { \
-               delete packageJson.devDependencies.electron; \
-               delete packageJson.devDependencies['electron-builder']; \
-             } \
-             if (packageJson.dependencies) { \
-               delete packageJson.dependencies['electron-is-dev']; \
-               delete packageJson.dependencies['electron-log']; \
-               delete packageJson.dependencies['electron-store']; \
-               delete packageJson.dependencies['electron-updater']; \
-               delete packageJson.dependencies.kugoumusicapi; \
-             } \
-             fs.writeFileSync(filePath, JSON.stringify(packageJson, null, 2));"
-# 安装 pnpm
-RUN npm install -g pnpm
 
-# 验证 pnpm 是否安装成功
-RUN pnpm --version
+RUN npm install --global pnpm@10
 
-# 安装项目依赖
-RUN pnpm install
+COPY package.json ./
+
+# The root package is used only for the web build.
+# Remove Electron desktop-only packages and the separately hosted API package.
+RUN node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); \
+if(p.devDependencies){delete p.devDependencies.electron; delete p.devDependencies['electron-builder'];} \
+if(p.dependencies){for(const k of ['electron-is-dev','electron-log','electron-store','electron-updater','kugoumusicapi']) delete p.dependencies[k];} \
+fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
+
+# There is no root pnpm-lock.yaml in the supplied project, so create the
+# frontend build dependency lock during image build.
+RUN pnpm install --no-frozen-lockfile
+
 COPY . .
 RUN pnpm run build:docker
 
-# Stage 2: Setup Combined App
-FROM node:lts-alpine
+
+# Stage 2: Run the original Docker app (Express + KuGou API + static frontend)
+FROM node:22-alpine AS runtime
+
 WORKDIR /app
 
-RUN npm install -g corepack
-RUN corepack enable
+RUN npm install --global pnpm@10
 
-COPY ./docker/ .
-COPY --from=frontend /app/dist/ ./dist/
+# Copy the original Docker service manifest and its matching lockfile.
+# The source ZIP named this file "package .json" (with a space); it must be
+# named package.json because app.js imports ./package.json.
+COPY docker/package.json ./package.json
+COPY docker/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY docker/pnpm-workspace.yaml ./pnpm-workspace.yaml
 
-#RUN pnpm install --frozen-lockfile
+RUN pnpm install --prod --frozen-lockfile
 
-CMD ["pnpm", "run", "start"]
+COPY docker/app.js ./app.js
+COPY --from=frontend-build /app/dist ./dist
+
+ENV NODE_ENV=production
+ENV PORT=8080
+
+EXPOSE 8080
+
+CMD ["pnpm", "start"]
