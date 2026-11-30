@@ -1,14 +1,14 @@
 services:
   moekoe-music:
-    container_name: moekoe-music # 容器名
-    restart: unless-stopped # 自动重启
     build:
       context: .
       dockerfile: Dockerfile
-
+    container_name: moekoe-music
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
     environment:
-      - PORT=6521
-      - platform=lite
-    ports: # 端口映射
-      - "8080:8080"  # 前端服务
-      # - "6521:6521"  # 接口服务
+      NODE_ENV: production
+      # Set to 0 only if you want to disable the Server/X-Powered-By headers.
+      set_custom_headers: "1"
+    init: true
