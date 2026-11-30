@@ -17,6 +17,13 @@ RUN node -e "const fs = require('fs'); const filePath = './package.json'; \
                delete packageJson.dependencies.kugoumusicapi; \
              } \
              fs.writeFileSync(filePath, JSON.stringify(packageJson, null, 2));"
+# 安装 pnpm
+RUN npm install -g pnpm
+
+# 验证 pnpm 是否安装成功
+RUN pnpm --version
+
+# 安装项目依赖
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm run build:docker
